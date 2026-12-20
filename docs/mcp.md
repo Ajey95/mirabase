@@ -195,7 +195,7 @@ With an API key, each client needs two things: the server's address and the agen
 
 - **Keys, or sign-in on Mirabase Cloud.** A self-hosted engine accepts API keys only: a client that can send an `Authorization` header connects, and a connector that offers only OAuth sign-in (it takes a URL and no request header), such as ChatGPT's, cannot. Mirabase Cloud also supports OAuth sign-in: such a connector signs in, and you approve it in the Mirabase console ([Sign in on Mirabase Cloud](#sign-in-on-mirabase-cloud), [Hosted chat apps](#hosted-chat-apps)).
 - **Tool names.** The commands here use `/mcp` with an API key, whose tools are named `mira.*`: the names this page, the plugin's skills and its Codex section use. A client that [signs in](#sign-in-on-mirabase-cloud) at `/mcp` gets the lean set instead; it needs `/mcp/full` for the `mira.*` tools. `/mcp/lean` is a separate set of six tools with other names (`mira_search`, `mira_save`, …; see [Toolsets](#toolsets)); use it only with instructions written for those names.
-- **More clients.** [integrations/mcp](../integrations/mcp/) has a config file for each of Claude Code, Codex, Cursor, Windsurf, VS Code, Claude Desktop and DeepSeek Harness (since 0.11.5), and an [installer](#all-clients-on-this-machine) that writes them.
+- **More clients.** [integrations/mcp](../integrations/mcp/) has a config file for each of Claude Code, Codex, Cursor, Windsurf, VS Code, Claude Desktop and DeepSeek Harness (since 0.11.5), and an [installer](#all-clients-on-this-machine) that writes them. Orca and Multica take the address and a header in their own settings ([Orca](#orca), [Multica](#multica)).
 
 ### Claude Code
 
@@ -442,6 +442,59 @@ node integrations/mcp/dist/cli.js install --api-url "$MIRABASE_API_URL" --key-en
   }
 }
 ```
+
+### Orca
+
+Configure Mirabase once per Orca host over HTTP MCP, then choose which agents and workspaces on that host use it. Connect with an API key; this works for Mirabase Cloud and for a self-hosted engine.
+
+1. Issue a key for Orca's agents and name it `orca`, so new versions record `orca` as their writer ([Give the agent its own key](#give-the-agent-its-own-key)). On the starter, `./scripts/self-host.sh agent --starter --name orca` writes it to `~/.config/mirabase/agent-orca.env`; on macOS, `(. ~/.config/mirabase/agent-orca.env && printf 'Bearer %s' "$AGENT_KEY" | pbcopy)` copies the header value without printing it.
+2. In Orca, open Settings → MCP servers, pick the host at the top, then choose Add a server → Custom server.
+3. In "Server URL, start command or config", paste `https://api.mirabase.io/mcp` for Mirabase Cloud, or your engine's address plus `/mcp` (`http://127.0.0.1:4010/mcp` for the starter). The address must be reachable from the host where Orca runs agents.
+4. Before you choose Add, open Edit details → Headers → + Add header. Name: `Authorization`. Value: `Bearer ` followed by the key itself. Orca sends the value exactly as typed: it adds no `Bearer ` prefix and does not expand `${AGENT_KEY}`. Without this header, Orca does not add a self-hosted engine.
+5. Choose Add, then on the server's page turn on the agents and workspaces that should use it. Agents load it in their next session; `orca mcp list --json` on the host lists it.
+
+Mirabase attributes writes from every agent that shares this server entry to the `orca` key. For a key per role and handoffs across git worktrees, run the plugin's `mirabase-team` script in the checkout ([mirabase/skills](https://github.com/mirabase/skills#several-agents-on-one-project)). To replace the key, edit the header on the server's page.
+
+### Multica
+
+Give each Multica agent its own Mirabase key in its own MCP entry. Mirabase records the key's name in `written_by` and the principal's `display_name` in activity and the change feed, so each agent's writes carry its own name ([Several agents in one Space](api.md#several-agents-in-one-space)).
+
+1. **One key per Multica agent.** Follow [Give the agent its own key](#give-the-agent-its-own-key) once for each agent. Set the key's `"name"` to the agent's name (for example `"frontend"`) and add `"display_name": "Frontend"` to the `POST /v2/principals` body. On the starter, run `./scripts/self-host.sh agent --starter --name frontend --space ext:acme-web` to issue the key into `~/.config/mirabase/agent-frontend.env`, then set the principal's `display_name` with the root key:
+
+   ```bash
+   AGENT_ID=$(. ~/.config/mirabase/agent-frontend.env && curl -fsS "$MIRABASE_API_URL/v2/whoami" -H "Authorization: Bearer $AGENT_KEY" | jq -er .principal.id)
+   eval "$(docker compose -f compose.quickstart.yml exec -T engine node dist/starter/main.js env)"   # root key; one-machine stack: eval "$(./scripts/self-host.sh client-env)"
+   curl -fsS -X PATCH "$MIRABASE_API_URL/v2/principals/$AGENT_ID" -H "Authorization: Bearer $MIRABASE_API_KEY" \
+     -H "Content-Type: application/json" -d '{"display_name": "Frontend"}' > /dev/null
+   ```
+
+2. **The agent's MCP entry.** In Multica, open the agent, then its MCP tab → Managed by Multica → Add MCP. Choose Streamable HTTP, enter `https://api.mirabase.io/mcp` (or your engine's address plus `/mcp`, reachable from the runtime's computer), and add the header `Authorization` with the value `Bearer <the agent's key>`. Or paste the entry as JSON:
+
+   ```json
+   {
+     "mcpServers": {
+       "mirabase": {
+         "type": "http",
+         "url": "https://api.mirabase.io/mcp",
+         "headers": { "Authorization": "Bearer <the agent's key>" }
+       }
+     }
+   }
+   ```
+
+   Write the key itself: Multica does not expand `${VAR}` in an MCP entry. With the Multica CLI (0.17.0 or later), `--mcp-config-file` replaces the agent's whole MCP configuration, so first check it with `multica agent get <multica-agent-id>` and keep its other servers in the file. This keeps the key off the command line:
+
+   ```bash
+   set -a; . ~/.config/mirabase/agent-frontend.env; set +a
+   (umask 077; jq -n --arg url "$MIRABASE_API_URL/mcp" \
+     '{mcpServers: {mirabase: {type: "http", url: $url, headers: {Authorization: ("Bearer " + env.AGENT_KEY)}}}}' > mcp-frontend.json)
+   multica agent update <multica-agent-id> --mcp-config-file ./mcp-frontend.json
+   rm mcp-frontend.json
+   ```
+
+3. **Add the skills.** `multica skill import --url github.com/mirabase/skills/tree/main/skills/mirabase`, then `multica agent skills add <multica-agent-id> --skill-ids <skill-id>`. The skills call the `mira.*` tools, so keep the entry at `/mcp` with a key.
+
+To check, give the agent an issue that asks it to call `mira.whoami`; the result shows its `display_name` and `key_name`. After it writes, `GET /v2/spaces/{space_id}/changes?actor_id=<principal id>` with an admin key shows `actor_display_name` and `written_by.writer_name`. To share one key across agents instead, add Mirabase once in the workspace library (Settings → MCP servers) and assign it to them; their writes then all record that one key's name.
 
 ## Tools
 
