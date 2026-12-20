@@ -5,7 +5,7 @@
 import { closeSync, openSync, readSync, statSync } from "node:fs";
 
 import { isJsonLines, parseJsonLinesBytes, splitTopLevelArray } from "./files.js";
-import { entryBase, type Input, openArchive, openFolder } from "./inputs.js";
+import { entryBase, hiddenFolderOf, type Input, openArchive, openFolderSkippingHidden } from "./inputs.js";
 import { type Fields, isObject, type Source } from "./plan.js";
 import { isInHiddenFolder } from "./sources/generic.js";
 
@@ -160,8 +160,13 @@ function isIgnoredForDetection(name: string): boolean {
   return base.startsWith(".") || IGNORED_OS_FILES.has(base);
 }
 
-function classifyNames(names: readonly string[], read: (name: string) => Buffer | undefined, kind: "zip" | "dir"): Detection | undefined {
-  if (names.some((name) => /(?:^|\/)\.obsidian\//u.test(name))) return sure("markdown", "Obsidian vault");
+/**
+ * `hidden`: dot-folders the bundle passed over without listing them. An `.obsidian/` folder marks a vault only when no
+ * folder above it is hidden: `.trash/Old/.obsidian/` is a vault that was thrown away, not the one being imported.
+ */
+function classifyNames(names: readonly string[], hidden: readonly string[], read: (name: string) => Buffer | undefined, kind: "zip" | "dir"): Detection | undefined {
+  const outermostHidden = [...hidden, ...names.map(hiddenFolderOf).filter((folder) => folder !== undefined)];
+  if (outermostHidden.some((folder) => entryBase(folder) === ".obsidian")) return sure("markdown", "Obsidian vault");
   const visible = names.filter((name) => !isInHiddenFolder(name));
   const bases = new Set(visible.map(entryBase));
   const set = new Set(visible);
@@ -211,10 +216,12 @@ export function detectSource(input: Input, head?: Buffer): Detection | undefined
     const found = parsed === undefined ? undefined : classify(parsed);
     return found ?? classifyText(new TextDecoder("utf-8").decode(bytes));
   }
-  const bundle = input.kind === "zip" ? openArchive(input.path) : openFolder(input.path);
+  // What is inside a dot-folder plays no part in detection, so a folder's dot-folders are not read.
+  const bundle = input.kind === "zip" ? openArchive(input.path) : openFolderSkippingHidden(input.path);
   try {
     return classifyNames(
       bundle.names(),
+      bundle.hiddenFolders?.() ?? [],
       (name) => {
         try {
           return input.kind === "dir" ? readHead(`${input.path}/${name}`) : bundle.read(name, 512 * 1024 * 1024).subarray(0, HEAD_BYTES);
@@ -235,6 +242,20 @@ export function detectAll(inputs: readonly Input[]): { detection: Detection } | 
   const unknown = found.find((entry) => entry.detection === undefined);
   if (unknown !== undefined) return { problem: `${unknown.input.path}: the format was not recognised.` };
   const sources = new Set(found.map((entry) => entry.detection?.source));
+  if (sources.size === 2 && sources.has("markdown") && sources.has("generic")) {
+    // Both read a folder of Markdown and text files the same way (only the source name in the state file differs, and
+    // each recognises the other's records), so a Markdown folder and a folder of text files go together. The markdown
+    // reader also reads a single .md file; the generic reader also reads rows files.
+    const bundles = (source: Source) => found.every((entry) => entry.detection?.source !== source || entry.input.kind !== "file");
+    const chosen: Source | undefined = bundles("generic") ? "markdown" : bundles("markdown") ? "generic" : undefined;
+    if (chosen !== undefined) {
+      const of = found.filter((entry) => entry.detection?.source === chosen).map((entry) => entry.detection as Detection);
+      const picked = of.find((detection) => detection.confidence === "sure") ?? (of[0] as Detection);
+      // Name what each input looked like, and which reader reads them all.
+      const whats = [...new Set(found.map((entry) => (entry.detection as Detection).what))];
+      return { detection: { ...picked, what: `${whats.join(" and ")}, read as ${chosen}` } };
+    }
+  }
   if (sources.size > 1) {
     return { problem: `The inputs come from different products (${found.map((entry) => `${entry.input.path}: ${entry.detection?.what ?? "?"}`).join("; ")}). Import them one source at a time.` };
   }

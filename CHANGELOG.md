@@ -27,7 +27,11 @@ Template for each release. Keep the headings in this order and leave out the emp
 
 - Go SDK: `Jobs.Cancel` stops a queued or running job (`POST /v2/jobs/{job_id}/cancel`), like `jobs.cancel` in TypeScript and Python.
 - MCP: a Gemini CLI host guide and copy-paste `settings.json` under `integrations/mcp/hosts/gemini-cli/`.
-- `@mirabase/migrate`: `markdown` source (also accepted as `obsidian`) for Markdown folders and Obsidian vaults (`npx @mirabase/migrate markdown <folder>`), with automatic detection of `.obsidian/` vaults and Markdown folders with attachments.
+- `@mirabase/migrate`: `markdown` source (also accepted as `obsidian`) for Markdown folders and Obsidian vaults
+  (`npx @mirabase/migrate markdown <folder>`), with automatic detection of `.obsidian/` vaults and Markdown folders with
+  attachments. An `.obsidian/` folder inside another dot-folder, such as `.trash/`, does not mark a vault. A Markdown
+  folder or file named together with a folder of `.txt` files is read with `markdown`, and a Markdown folder named
+  together with a file detected as generic rows is read with `generic`; the `Detected:` line names each kind of input.
 - `@mirabase/migrate`: the `mirabase-migrate` command accepts `langmem` as another name for `langgraph`.
 - MCP: `mirabase-mcp --version` prints the package version, `mirabase-mcp help` prints the usage, and the usage describes every flag.
 - CLI: `mirabase completion bash|zsh|fish` completes the agent host after `mirabase connect` (`claude-code`, `codex`, `cursor`, ...), from the same list `connect` accepts.
@@ -39,7 +43,10 @@ Template for each release. Keep the headings in this order and leave out the emp
 
 ### Changed
 
-- Migrate: folder imports (`markdown` and `generic`) now skip hidden dot-folders such as `.obsidian/` and `.trash/` and count them as left out (`hidden_folder`).
+- Migrate: folder imports (`markdown` and `generic`) and automatic detection now skip hidden dot-folders such as
+  `.obsidian/` and `.trash/` without reading them, so an unreadable one stops neither, and the imports count each such
+  folder once as left out (`hidden_folder`, shown as "hidden folders"; a dot-folder inside another counts with it). A
+  `.git/` folder on disk is passed over without being counted, as before.
 - Python SDK: `Mirabase.space_id()` can be called without an argument, like `mb.spaceId()` in TypeScript, and
   `AsyncMirabase.space_id()` is now a coroutine: `await mb.space_id()`. Before, it returned the id without `await`.
 - Console: the agent prompts run the installer of 0.11.8, `npx -y @mirabase/mcp@0.11.8 install` (it was 0.11.7).
@@ -59,6 +66,11 @@ Template for each release. Keep the headings in this order and leave out the emp
   refused like the same address without the zone, as the Python and TypeScript SDKs already do.
 - Go SDK: `Space` reads `extraction` and `require_if_match_for_agents`, so a value set with `Spaces.Update` can be read back from `Update` and `Get`.
 - `@mirabase/migrate`: importing `.`, `./` or `..` now uses the folder's real name (not `unnamed`) and writes the default state file beside the folder, so `.` and the full path share one log; a log an earlier run wrote inside the folder is still found. The first run after upgrading imports such a folder once more under its real name, and for sources that name a session or owner after the folder (such as `letta`) that includes its conversations; run `mirabase-migrate undo` on the old log first to avoid a second copy.
+- `@mirabase/migrate`: `undo` forgets each memory and moves each Entry to the trash once, and counts each once, even
+  when several records of the state file name it. A memory this import made that a later run found already there is
+  no longer also counted as kept. `undoPlan()` now returns each memory and Entry once and counts `preexisting` per
+  memory, not per record; a caller that carries out the plan itself should mark as undone every record that names the
+  same id, as `undoImport()` does.
 - TypeScript SDK: multipart uploads now validate `part_size` and `part_number` bounds before slicing or looping and
   send the refreshed `required_headers` when re-signing an expired part URL after HTTP 403.
 - Python SDK: the generated low-level methods now type `format: date-time` parameters as `str | datetime | None`, so
