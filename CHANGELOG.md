@@ -109,6 +109,11 @@ Template for each release. Keep the headings in this order and leave out the emp
 
 ### Security
 
+- CLI: `mirabase git save` no longer uploads a `.env` or `.env.*` file, or a file that `.gitignore` ignores, when it
+  is outside the index, such as one taken out with `git rm --cached`; such a file was stored in the checkpoint even
+  when the save logged `not saved`, and the restore failed with `working tree hash mismatch`. The `.env` rule now
+  ignores case (`.ENV`). `--include-ignored` still saves these files, and files in the index are saved as before. A
+  file added with `git add -f` despite `.gitignore` and not yet committed now restores and verifies too.
 - Webhook verification in the TypeScript and Python SDKs and the engine's reference verifier rejects an empty secret,
   so a receiver whose secret is unset no longer accepts payloads signed with an empty key. In TypeScript the verifiers
   return `false` instead of throwing; Standard Webhooks secrets that decode to no bytes, such as a bare `whsec_`, are

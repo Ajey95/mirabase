@@ -1,9 +1,12 @@
 package gitws_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -83,8 +86,13 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
+	return newRigWith(t, fakeserver.New(fakeserver.Options{Key: "k"}))
+}
+
+func newRigWith(t *testing.T, h http.Handler) *rig {
+	t.Helper()
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
-	srv := httptest.NewServer(fakeserver.New(fakeserver.Options{Key: "k"}))
+	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	c := api.New(srv.URL, "k")
 	b, err := c.CreateBranch(context.Background(), "s", api.CreateBranchRequest{Name: "git"}, "")
@@ -382,5 +390,124 @@ func TestRestoreRefusesEscapingOverlay(t *testing.T) {
 	}
 	if _, err := r.g.Restore(ctx, cp.ID, filepath.Join(t.TempDir(), "r")); err == nil {
 		t.Fatal("a path that escapes the working tree must be rejected")
+	}
+}
+
+// recorder keeps every request body the server received.
+type recorder struct {
+	h    http.Handler
+	body bytes.Buffer
+}
+
+func (rc *recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	b, _ := io.ReadAll(r.Body)
+	rc.body.Write(b)
+	r.Body = io.NopCloser(bytes.NewReader(b))
+	rc.h.ServeHTTP(w, r)
+}
+
+// stderr returns what fn writes to stderr, where the log goes.
+func stderr(t *testing.T, fn func()) string {
+	t.Helper()
+	pr, pw, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stderr
+	os.Stderr = pw
+	done := make(chan string)
+	go func() {
+		b, _ := io.ReadAll(pr)
+		done <- string(b)
+	}()
+	defer func() {
+		os.Stderr = old
+	}()
+	fn()
+	pw.Close()
+	return <-done
+}
+
+// A secrets file or an ignored file taken out of the index with git rm --cached stays in the working tree. git diff HEAD
+// still lists it, and it must not reach the server, like an untracked one, unless --include-ignored.
+func TestFileRemovedFromIndexIsNotSaved(t *testing.T) {
+	const secret = "API_TOKEN=rm-cached-secret-7f3a\n"
+	for _, tc := range []struct {
+		name, file, gitignore string
+		include, logged       bool
+	}{
+		{name: "unignored env", file: ".env", gitignore: "*.log\n", logged: true},
+		{name: "ignored env", file: ".env", gitignore: ".env\n"},
+		{name: "uppercase env", file: "cfg/.ENV.local", gitignore: "*.log\n", logged: true},
+		{name: "ignored credentials", file: "credentials.json", gitignore: "credentials.json\n"},
+		{name: "include-ignored env", file: ".env", gitignore: "*.log\n", include: true},
+		{name: "include-ignored credentials", file: "credentials.json", gitignore: "credentials.json\n", include: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := &recorder{h: fakeserver.New(fakeserver.Options{Key: "k"})}
+			r := newRigWith(t, rec)
+			d := repo(t)
+			write(t, d, ".gitignore", tc.gitignore)
+			write(t, d, tc.file, "OLD=committed\n")
+			run(t, d, "add", "-f", ".")
+			run(t, d, "commit", "-qm", "env")
+			run(t, d, "rm", "-q", "--cached", tc.file)
+			write(t, d, tc.file, secret)
+			write(t, d, "a.txt", "changed\n")
+
+			var id string
+			var st *gitws.State
+			log := stderr(t, func() { id, st = save(t, r, d, "c", gitws.SaveOptions{IncludeIgnored: tc.include}) })
+			if !tc.include {
+				if bytes.Contains(rec.body.Bytes(), []byte("rm-cached-secret-7f3a")) {
+					t.Fatalf("the contents of %s reached the server", tc.file)
+				}
+				for _, e := range st.Overlay.Entries {
+					if e.Path == tc.file && e.Op != "delete" {
+						t.Fatalf("%s saved as %s", tc.file, e.Op)
+					}
+				}
+				if tc.logged && !(strings.Contains(log, "not saved: "+tc.file+" ") && strings.Contains(log, "a secrets file")) {
+					t.Fatalf("no log line for %s:\n%s", tc.file, log)
+				}
+			}
+			dst := filepath.Join(t.TempDir(), "r")
+			if _, err := r.g.Restore(context.Background(), id, dst); err != nil {
+				t.Fatalf("restore: %v", err)
+			}
+			if b, _ := os.ReadFile(filepath.Join(dst, "a.txt")); string(b) != "changed\n" {
+				t.Fatalf("a.txt: %q", b)
+			}
+			got, _ := os.ReadFile(filepath.Join(dst, tc.file))
+			want := ""
+			if tc.include {
+				want = secret
+			}
+			if string(got) != want {
+				t.Fatalf("%s restored as %q, want %q", tc.file, got, want)
+			}
+		})
+	}
+}
+
+// A secrets file in the index is saved: committed and changed, or added with git add -f though .gitignore names it.
+func TestTrackedSecretIsSaved(t *testing.T) {
+	r := newRig(t)
+	d := repo(t)
+	write(t, d, "app/.env.local", "OLD\n")
+	run(t, d, "add", "-f", "app/.env.local")
+	run(t, d, "commit", "-qm", "env")
+	write(t, d, "app/.env.local", "TRACKED_CHANGED\n")
+	write(t, d, ".env", "STAGED_FORCED\n")
+	run(t, d, "add", "-f", ".env")
+	id, _ := save(t, r, d, "c", gitws.SaveOptions{})
+	dst := filepath.Join(t.TempDir(), "r")
+	if _, err := r.g.Restore(context.Background(), id, dst); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	for f, want := range map[string]string{"app/.env.local": "TRACKED_CHANGED\n", ".env": "STAGED_FORCED\n"} {
+		if b, _ := os.ReadFile(filepath.Join(dst, f)); string(b) != want {
+			t.Fatalf("%s: %q", f, b)
+		}
 	}
 }
