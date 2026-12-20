@@ -65,8 +65,13 @@ func resolve(o Options) (resolved, error) {
 	if o.Tools != "" && o.Tools != "lean" && o.Tools != "full" {
 		return resolved{}, errors.New("--tools is lean (a short tool list for memory and files) or full (every tool)")
 	}
-	// The rule every command applies to MIRABASE_API_URL before the key goes there (no user name or password, which
-	// would be copied into the config; no plain http to a public host). The host is stricter below.
+	// A user name or password in the URL would be copied into the config; the key goes in the header. Checked before
+	// the shared rule, whose message names MIRABASE_API_KEY although --key-env may name another variable.
+	if u, err := url.Parse(strings.TrimSpace(o.APIURL)); err == nil && u.User != nil {
+		return resolved{}, errors.New("MIRABASE_API_URL must not contain a user name or password; the key stays in the environment")
+	}
+	// The rule every command applies to MIRABASE_API_URL before the key goes there (no plain http to a public host).
+	// The host is stricter below.
 	if err := api.CheckBaseURL(o.APIURL); err != nil {
 		return resolved{}, err
 	}

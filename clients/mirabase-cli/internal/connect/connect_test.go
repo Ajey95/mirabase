@@ -492,7 +492,7 @@ func TestOptionsAreRefusedBeforeAnythingIsWritten(t *testing.T) {
 		"tools":               {Host: "cursor", APIURL: "https://api.mirabase.io", Tools: "all"},
 		"a key as --key-env":  {Host: "cursor", APIURL: "https://api.mirabase.io", KeyEnv: "mb_live_abc"},
 		"plain http, public":  {Host: "cursor", APIURL: "http://kb.example.com"},
-		"password in the URL": {Host: "cursor", APIURL: "https://user:pw@kb.example.com"},
+		"password in the URL": {Host: "cursor", APIURL: "https://user:pw@kb.example.com", KeyEnv: "AGENT_KEY"},
 		"not an address":      {Host: "cursor", APIURL: "kb.example.com"},
 		"a query":             {Host: "cursor", APIURL: "https://kb.example.com/?token=pw@"},
 		"a fragment":          {Host: "cursor", APIURL: "https://kb.example.com/#pw@"},
@@ -504,6 +504,9 @@ func TestOptionsAreRefusedBeforeAnythingIsWritten(t *testing.T) {
 			t.Errorf("%s: accepted", name)
 		} else if strings.Contains(err.Error(), "pw@") || strings.Contains(err.Error(), "mb_live_abc") {
 			t.Errorf("%s: the message repeats a secret: %v", name, err)
+		} else if o.KeyEnv == "AGENT_KEY" && strings.Contains(err.Error(), "MIRABASE_API_KEY") {
+			// The key is read from --key-env here, so a message that sends it to MIRABASE_API_KEY would mislead.
+			t.Errorf("%s: the message names MIRABASE_API_KEY, not --key-env: %v", name, err)
 		}
 	}
 	if ents, _ := os.ReadDir(r.env.Home); len(ents) != 0 {

@@ -284,11 +284,32 @@ test("saveLessonToMirabase reports a write that became a proposal as not saved",
 
 test("saveLessonToMirabase does not follow a redirect with the key and the lesson", async () => {
   const elsewhere = await startMockMcpServer({ tools: [{ name: "mira.files.write", description: "Write file" }] });
+  // The server answers initialize and tools/list itself and redirects only the tools/call that carries the lesson.
+  const seen = [];
   const redirect = http.createServer((req, res) => {
-    req.resume();
+    let raw = "";
+    req.on("data", (chunk) => {
+      raw += chunk;
+    });
     req.on("end", () => {
-      res.writeHead(307, { location: elsewhere.url });
-      res.end();
+      const msg = JSON.parse(raw || "{}");
+      seen.push(msg.method);
+      if (msg.method === "tools/call") {
+        res.writeHead(307, { location: elsewhere.url });
+        res.end();
+        return;
+      }
+      if (msg.id === undefined) {
+        res.writeHead(202);
+        res.end();
+        return;
+      }
+      const result =
+        msg.method === "tools/list"
+          ? { tools: [{ name: "mira.files.write", description: "Write file" }] }
+          : { protocolVersion: "2025-03-26", capabilities: {}, serverInfo: { name: "mirabase" } };
+      res.writeHead(200, { "content-type": "application/json", "mcp-session-id": "sess-redirect-1" });
+      res.end(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }));
     });
   });
   await new Promise((resolve) => redirect.listen(0, "127.0.0.1", resolve));
@@ -301,6 +322,7 @@ test("saveLessonToMirabase does not follow a redirect with the key and the lesso
         lessonSummary: "secret lesson",
       }),
     );
+    assert.deepEqual(seen, ["initialize", "tools/list", "tools/call"]);
     assert.equal(elsewhere.recordedCalls.length, 0);
   } finally {
     redirect.close();

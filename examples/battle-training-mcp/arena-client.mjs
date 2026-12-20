@@ -175,7 +175,8 @@ export async function loadLiveLesson(client) {
 
 /**
  * Whether a key may be sent to `url`: https anywhere, plain http only on this machine (localhost, 127.0.0.0/8, [::1]),
- * where nobody else can read it. This is stricter than the SDKs, which also allow plain http on a private network.
+ * where nobody else can read it. For plain http this is stricter than the SDKs, which also allow a private network;
+ * unlike them, it does not refuse https to a link-local address.
  * @param {URL} url
  */
 function keySafeUrl(url) {
