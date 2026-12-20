@@ -45,6 +45,8 @@ const (
 	CodeCursorRepeated = "pagination_cursor_repeated"
 	// CodeStreamEnded: an answer stream ended before its final event.
 	CodeStreamEnded = "stream_ended"
+	// CodeStreamEventTooLarge: an answer stream sent an event over 16 MiB; reading stopped. Not retryable.
+	CodeStreamEventTooLarge = "stream_event_too_large"
 )
 
 // Sentinels for [errors.Is]. An [*Error] matches the sentinel of its HTTP status class.
@@ -77,8 +79,8 @@ type MergeConflict struct {
 	BranchVersionID *string `json:"branch_version_id"`
 }
 
-// Error is every failure: from the API (Status > 0) or local (Status 0: nothing sent, or no response). Branch on
-// Code or Action; Message may change.
+// Error is every failure: from the API (Status > 0) or local (Status 0: nothing sent, no response, or a streamed
+// answer the client stopped reading). Branch on Code or Action; Message may change.
 type Error struct {
 	// Status is the HTTP status, or 0 for a local failure.
 	Status int
@@ -92,7 +94,7 @@ type Error struct {
 	DocURL string
 	// RequestID identifies the request; quote it when you report a problem.
 	RequestID string
-	// Retryable is the service's own verdict; nil when it gave none.
+	// Retryable is the service's own verdict, or the SDK's for a local failure; nil when neither gave one.
 	Retryable *bool
 	// Type is the broad class: invalid_request, authentication, permission, not_found, conflict, rate_limit, server.
 	Type string
@@ -145,7 +147,8 @@ func (e *Error) Is(target error) bool {
 	case ErrConnection:
 		return e.Status == 0 && e.lostConnection()
 	case ErrConfig:
-		return e.Status == 0 && !e.lostConnection()
+		// An oversized stream event came from the service, not from how the client was set up.
+		return e.Status == 0 && !e.lostConnection() && e.Code != CodeStreamEventTooLarge
 	case ErrServer:
 		return e.Status >= 500
 	}

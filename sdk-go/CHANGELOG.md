@@ -4,6 +4,9 @@ All notable changes to the Mirabase Go SDK. The version follows the TypeScript a
 
 ## Unreleased
 
+- Breaking: an answer-stream event over 16 MiB now fails with `CodeStreamEventTooLarge` (`stream_event_too_large`,
+  not retryable, not `ErrConnection`) instead of `stream_ended`. The limit counts the line breaks between `data:`
+  lines, and a `data:` line split across reads counts only the data it adds.
 - `Jobs.Cancel` stops a running job. It sends no `Idempotency-Key` (cancelling a finished job returns it unchanged) and is retried like a read.
 - Webhooks: `VerifyWebhookSignature` and `ParseWebhook` check the `Mirabase-Signature` header (HMAC-SHA256, a five-minute tolerance, key rotation), so a Go service no longer writes the check itself.
 - `Spaces.Update` renames a Space or changes its description, external id, extraction settings or
