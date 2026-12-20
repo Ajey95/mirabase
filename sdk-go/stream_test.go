@@ -326,15 +326,15 @@ func TestAnswerStreamCloseStopsReading(t *testing.T) {
 	}
 }
 
-// dataLines is data lines of at most 1 MiB each whose joined data is size bytes. Shorter lines keep the stream tests
-// fast: the parser copies a line that has not ended on every read.
+// dataLines is data lines of at most 16 KiB each whose joined data is size bytes. Short lines keep the stream tests
+// fast: the parser copies a line that has not ended on every 32 KiB read the stream makes.
 func dataLines(size int) string {
 	var b strings.Builder
 	for first := true; first || size > 0; first = false {
 		if !first {
 			size-- // the \n that joins this line to the one before
 		}
-		n := min(size, 1<<20)
+		n := min(size, 1<<14)
 		b.WriteString("data: " + strings.Repeat("x", n) + "\n")
 		size -= n
 	}

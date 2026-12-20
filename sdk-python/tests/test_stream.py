@@ -273,7 +273,10 @@ class Streaming(Base):
             headers = {"Content-Type": "text/event-stream", "X-Request-Id": "req_big"}
 
             def read1(self) -> bytes:
-                return reads.pop(0) if reads else b""
+                # The error comes right after the events of its read, without waiting on another read.
+                if not reads:
+                    raise AssertionError("read again after the oversized event")
+                return reads.pop(0)
 
             def close(self) -> None:
                 pass

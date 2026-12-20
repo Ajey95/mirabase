@@ -173,16 +173,22 @@ test("a final event before an oversized one in the same read completes the answe
   expect(answer.answer).toBe("a");
 });
 
-/** A draft, then one read with a replace and an oversized final. */
+/** A draft, then one read with a replace and an oversized final. A read after that one fails. */
 function draftThenOversized(signal?: AbortSignal) {
   const encoder = new TextEncoder();
+  const reads = [
+    'event: delta\ndata: {"text":"draft"}\n\n',
+    `event: replace\ndata: {}\n\nevent: final\ndata: ${"x".repeat(SSE_MAX_EVENT_CHARS + 1)}\n\n`,
+  ];
+  // A high-water mark of 0 pulls only for a read the stream makes, not ahead of it.
   const body = new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(encoder.encode('event: delta\ndata: {"text":"draft"}\n\n'));
-      controller.enqueue(encoder.encode(`event: replace\ndata: {}\n\nevent: final\ndata: ${"x".repeat(SSE_MAX_EVENT_CHARS + 1)}\n\n`));
-      controller.close();
+    pull(controller) {
+      const next = reads.shift();
+      // The size error comes right after the events of its read, without waiting on another read.
+      if (next === undefined) controller.error(new Error("read again after the oversized event"));
+      else controller.enqueue(encoder.encode(next));
     },
-  });
+  }, { highWaterMark: 0 });
   const response = { status: 200, headers: new Headers({ "content-type": "text/event-stream" }), body, bytes: async () => new Uint8Array() };
   return createAnswerStream(async () => response, OPERATION, signal);
 }
