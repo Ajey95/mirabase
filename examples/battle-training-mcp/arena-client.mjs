@@ -174,8 +174,8 @@ export async function loadLiveLesson(client) {
 }
 
 /**
- * Whether a key may be sent to `url`: https anywhere, plain http only on this machine (localhost, 127.0.0.0/8, ::1),
- * where nobody else can read it. The SDKs refuse plain http to a public host in the same way.
+ * Whether a key may be sent to `url`: https anywhere, plain http only on this machine (localhost, 127.0.0.0/8, [::1]),
+ * where nobody else can read it. This is stricter than the SDKs, which also allow plain http on a private network.
  * @param {URL} url
  */
 function keySafeUrl(url) {
@@ -205,7 +205,7 @@ export async function saveLessonToMirabase({ mirabaseUrl, agentKey, path, lesson
     return { saved: false, reason: "invalid_url", message: "MIRABASE_API_URL must not contain a user name, password, query or fragment" };
   }
   if (!keySafeUrl(base)) {
-    return { saved: false, reason: "insecure_url", message: "MIRABASE_API_URL must be https, or plain http on this machine (127.0.0.1 or localhost)" };
+    return { saved: false, reason: "insecure_url", message: "MIRABASE_API_URL must be https, or plain http on this machine (localhost, 127.0.0.0/8 or [::1])" };
   }
   const endpoint = `${base.origin}${base.pathname.replace(/\/$/u, "")}/mcp`;
   const client = new StreamableMcpClient(endpoint, { token: agentKey, fetchImpl });

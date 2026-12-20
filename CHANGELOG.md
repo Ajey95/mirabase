@@ -118,7 +118,7 @@ Template for each release. Keep the headings in this order and leave out the emp
   `mirabase connect` applies the same check and refuses an address with a query or a fragment, where the MCP path it
   appends would not have become part of the path.
 - Example `battle-training-mcp`: `saveLessonToMirabase` sends `AGENT_KEY` only to an https address or to plain http on
-  `localhost`, `127.0.0.0/8` or `::1`, follows no redirect with it, and reports a write that became a proposal as
+  `localhost`, `127.0.0.0/8` or `[::1]`, follows no redirect with it, and reports a write that became a proposal as
   `saved: false` with `reason: "proposal"`.
 
 ## [0.11.8] - 2026-12-19

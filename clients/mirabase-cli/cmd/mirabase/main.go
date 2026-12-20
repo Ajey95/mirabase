@@ -389,7 +389,9 @@ func clientFor(m *workspace.Meta) (*api.Client, error) {
 	// or written by an older version, so it is checked again before the key and the queued files go there.
 	if err := api.CheckBaseURL(base); err != nil {
 		if saved {
-			return nil, fmt.Errorf("the address saved for the workspace in %s is refused (%w); set MIRABASE_API_URL to the server's address", m.Dir, err)
+			// drain's log line already names the directory, and MIRABASE_API_URL is unset here: name the saved address.
+			why := strings.TrimPrefix(err.Error(), "MIRABASE_API_URL ")
+			return nil, fmt.Errorf("the address saved with the workspace %s; to drain it, set MIRABASE_API_URL to the server's https address", why)
 		}
 		return nil, err
 	}

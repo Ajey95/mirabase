@@ -28,8 +28,12 @@ func TestDrainClientRefusesPlainHTTPToAPublicHost(t *testing.T) {
 		if strings.Contains(err.Error(), "mb_test_key") {
 			t.Errorf("%s: the message repeats the key: %v", name, err)
 		}
-		if got := strings.Contains(err.Error(), "saved for the workspace in /work"); got != c.namesSaved {
+		if got := strings.HasPrefix(err.Error(), "the address saved with the workspace "); got != c.namesSaved {
 			t.Errorf("%s: names the saved address: %v, want %v: %v", name, got, c.namesSaved, err)
+		}
+		// drain's log line already shows the directory, and MIRABASE_API_URL is not the address that was refused.
+		if c.namesSaved && (strings.Contains(err.Error(), "/work") || strings.Contains(err.Error(), "MIRABASE_API_URL uses")) {
+			t.Errorf("%s: repeats the directory or blames MIRABASE_API_URL: %v", name, err)
 		}
 	}
 	for name, c := range map[string]struct{ env, saved, want string }{

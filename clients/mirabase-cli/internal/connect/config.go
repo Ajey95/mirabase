@@ -85,7 +85,7 @@ func resolve(o Options) (resolved, error) {
 	}
 	local := u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1"
 	if u.Scheme != "https" && (u.Scheme != "http" || !local) {
-		return resolved{}, errors.New("the MCP address must be https, or http on this machine (127.0.0.1 or localhost): set MIRABASE_API_URL to such an address")
+		return resolved{}, errors.New("the MCP address must be https, or http on this machine (127.0.0.1, localhost or ::1): set MIRABASE_API_URL to such an address")
 	}
 	keyEnv := o.KeyEnv
 	if keyEnv == "" {

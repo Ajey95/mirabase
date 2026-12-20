@@ -220,11 +220,21 @@ test("saveLessonToMirabase never sends the key over plain http to another machin
     assert.equal(res.reason, reason, mirabaseUrl);
     assert.equal(requests.length, 0, mirabaseUrl);
     assert.doesNotMatch(JSON.stringify(res), /test-agent-key|pw-secret/u);
+    if (reason === "insecure_url") {
+      // The message names exactly the hosts keySafeUrl allows, as the README does.
+      assert.match(res.message, /\(localhost, 127\.0\.0\.0\/8 or \[::1\]\)/u, mirabaseUrl);
+    }
   }
 });
 
 test("saveLessonToMirabase accepts https anywhere and plain http on this machine", async () => {
-  for (const mirabaseUrl of ["https://api.mirabase.io", "http://127.0.0.1:4010", "http://localhost:4010", "http://[::1]:4010"]) {
+  for (const mirabaseUrl of [
+    "https://api.mirabase.io",
+    "http://127.0.0.1:4010",
+    "http://127.0.0.2:4010",
+    "http://localhost:4010",
+    "http://[::1]:4010",
+  ]) {
     const requests = [];
     await assert.rejects(
       saveLessonToMirabase({
