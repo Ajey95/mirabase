@@ -386,7 +386,7 @@ func clientFor(m *workspace.Meta) (*api.Client, error) {
 		base, saved = m.APIURL, true
 	}
 	// The rule FromEnv applies. The saved address was checked when the workspace started, but the file can be edited
-	// or written by an older version, so it is checked again before the key and the queued files go there.
+	// by hand, so it is checked again before the key and the queued files go there.
 	if err := api.CheckBaseURL(base); err != nil {
 		if saved {
 			// drain's log line already names the directory, and MIRABASE_API_URL is unset here: name the saved address.
