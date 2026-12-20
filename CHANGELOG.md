@@ -113,6 +113,12 @@ Template for each release. Keep the headings in this order and leave out the emp
   so a receiver whose secret is unset no longer accepts payloads signed with an empty key. In TypeScript the verifiers
   return `false` instead of throwing; Standard Webhooks secrets that decode to no bytes, such as a bare `whsec_`, are
   rejected too.
+- TypeScript and Python SDKs: an `Authorization` header passed in an operation's input headers (`mb.raw.*({ headers })`
+  in TypeScript, `client.http.send(headers=...)` in Python) is now dropped, in any case and with surrounding spaces or
+  tabs, and the client's own API key is sent instead. Before, it could replace the key. The header is ignored, not
+  rejected: code that used it to act with another key must create a second client with that key. In Python a
+  header name given as bytes, such as `b"Authorization"`, is matched too, in the input headers and in
+  `RequestOptions.headers`; before, it was sent as a second Authorization field.
 
 ## [0.11.8] - 2026-12-19
 
