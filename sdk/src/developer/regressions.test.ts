@@ -147,6 +147,32 @@ test("the size limit is per event", () => {
   expect(parser.feed("\n")).toHaveLength(1);
 });
 
+test("a failed parser lets go of what it held", () => {
+  // Over the limit within a line, and over it only once the unended line is counted.
+  for (const wire of [
+    `event: final\ndata: ${"x".repeat(SSE_MAX_EVENT_CHARS + 1)}\n\ndata: tail`,
+    `event: final\ndata: x\ndata: ${"x".repeat(SSE_MAX_EVENT_CHARS)}`,
+  ]) {
+    const parser = new SseParser();
+    expectTooLarge(thrown(() => parser.feed(wire)));
+    const { held, name, data } = parser as unknown as { held: string[]; name: string | undefined; data: string[] };
+    expect({ held, name, data }).toEqual({ held: [], name: undefined, data: [] });
+  }
+});
+
+test("a final event before an oversized one in the same read completes the answer", async () => {
+  const final = JSON.stringify({ answer: "a", citations: [], status: "answered" });
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(`event: final\ndata: ${final}\n\ndata: ${"x".repeat(SSE_MAX_EVENT_CHARS + 1)}\n\n`));
+      controller.close();
+    },
+  });
+  const response = { status: 200, headers: new Headers({ "content-type": "text/event-stream" }), body, bytes: async () => new Uint8Array() };
+  const answer = await createAnswerStream(async () => response, OPERATION, undefined).finalAnswer();
+  expect(answer.answer).toBe("a");
+});
+
 /** A draft, then one read with a replace and an oversized final. */
 function draftThenOversized(signal?: AbortSignal) {
   const encoder = new TextEncoder();

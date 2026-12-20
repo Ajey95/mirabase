@@ -356,15 +356,23 @@ func (p *sseParser) feed(chunk []byte) ([]sseEvent, error) {
 			start = end + 1
 		}
 		if err := p.processLine(line, &events); err != nil {
+			p.drop()
 			return events, err
 		}
 	}
 	p.held = append(p.held[:0:0], buf[start:]...)
 	// A line or an event that never ends is not an answer: stop before it takes the process's memory.
 	if p.size+p.heldLineSize() > sseMaxEvent {
+		p.drop()
 		return events, errSSEEventTooLarge
 	}
 	return events, nil
+}
+
+// drop lets go of what the parser held once an event passed the limit, so a failed stream that is kept around does
+// not keep 16 MiB.
+func (p *sseParser) drop() {
+	p.held, p.name, p.hasName, p.data, p.size = nil, "", false, nil, 0
 }
 
 // heldLineSize is what the line that has not been processed adds: for a data line the data it will add (not "data: "

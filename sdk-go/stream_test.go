@@ -540,6 +540,22 @@ func TestSSEParserLimitIsPerEvent(t *testing.T) {
 	}
 }
 
+func TestSSEParserFailureDropsWhatItHeld(t *testing.T) {
+	// Over the limit within a line, and over it only once the unended line is counted.
+	for _, wire := range []string{
+		"event: final\ndata: " + strings.Repeat("x", sseMaxEvent+1) + "\n\ndata: tail",
+		"event: final\ndata: x\ndata: " + strings.Repeat("x", sseMaxEvent),
+	} {
+		var p sseParser
+		if _, err := p.feed([]byte(wire)); !errors.Is(err, errSSEEventTooLarge) {
+			t.Fatalf("got %v", err)
+		}
+		if p.held != nil || p.name != "" || p.data != nil || p.size != 0 {
+			t.Fatalf("still held: %d bytes, %d data lines", len(p.held), len(p.data))
+		}
+	}
+}
+
 func TestAnswerStreamOversizedEventIsNotRetryable(t *testing.T) {
 	f := newFakeServer(t)
 	f.route("POST", "/v2/retrieval/answer", sse(dataLines(sseMaxEvent-20)+strings.Repeat("data:\n", 30)+"\n"))

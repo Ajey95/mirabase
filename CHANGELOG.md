@@ -109,8 +109,7 @@ Template for each release. Keep the headings in this order and leave out the emp
   billable model calls.
 - Python SDK: the answer stream stops reading a server-sent event over 16 MiB (counted in bytes, the line breaks
   between `data:` lines included) and raises `MirabaseError` `stream_event_too_large` ("server-sent event exceeds the
-  size limit", not retryable) instead of buffering it without bound. The events completed before it in the same read
-  are delivered first.
+  size limit", not retryable) instead of buffering it without bound.
 - Python SDK: `AsyncMirabase.remember`, `recall`, `forget` and `whoami` take the same typed parameters and return the
   same types as their `Mirabase` twins, so async callers get the same autocompletion and type checking.
 - The TypeScript and Python SDKs refuse an empty, whitespace-only or non-string Space id in `space()` and the

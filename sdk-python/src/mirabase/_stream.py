@@ -116,6 +116,9 @@ class SSEParser:
 
     def _too_large(self) -> MirabaseError:
         self._failed = True
+        # The parser is done: let go of what it held, so a failed stream that is kept around does not keep 16 MiB.
+        self._buffer.clear()
+        self._name, self._data, self._data_bytes = None, [], 0
         return self._error()
 
     def _error(self) -> MirabaseError:

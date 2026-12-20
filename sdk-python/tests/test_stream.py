@@ -215,6 +215,17 @@ class Parser(unittest.TestCase):
         self.assertEqual(parser.feed(half), [])
         self.assertEqual(len(parser.feed(b"\n")), 1)
 
+    def test_a_failed_parser_lets_go_of_what_it_held(self) -> None:
+        # Over the limit within a line, and over it only once the unended line is counted.
+        for wire in (
+            b"event: final\ndata: " + b"x" * (SSE_MAX_EVENT_BYTES + 1) + b"\n\ndata: tail",
+            b"event: final\ndata: x\ndata: " + b"x" * SSE_MAX_EVENT_BYTES,
+        ):
+            parser = SSEParser()
+            with self.assertRaises(MirabaseError):
+                parser.feed(wire)
+            self.assertEqual((bytes(parser._buffer), parser._name, parser._data), (b"", None, []))
+
 
 class Base(unittest.TestCase):
     def setUp(self) -> None:

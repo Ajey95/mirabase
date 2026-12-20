@@ -179,6 +179,12 @@ export class SseParser {
 
   /** Not a dropped connection: the service sent far more than any answer needs, so it is not retryable. */
   private tooLarge(): MirabaseError {
+    // The parser is done: let go of what it held, so a failed stream that is kept around does not keep 16 MiB.
+    this.held = [];
+    this.heldChars = 0;
+    this.name = undefined;
+    this.data = [];
+    this.dataChars = 0;
     this.failed = new MirabaseError({
       status: 0,
       code: "stream_event_too_large",
