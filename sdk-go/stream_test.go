@@ -552,7 +552,7 @@ func TestAnswerStreamOversizedEventIsNotRetryable(t *testing.T) {
 	var apiErr *Error
 	if !errors.As(err, &apiErr) || apiErr.Code != CodeStreamEventTooLarge || apiErr.Retryable == nil || *apiErr.Retryable ||
 		apiErr.Operation != "Retrieval_answer" || apiErr.RequestID != "req_stream" || apiErr.Error() != "server-sent event exceeds the size limit" ||
-		errors.Is(err, ErrConnection) || errors.Is(err, ErrConfig) || !errors.Is(err, errSSEEventTooLarge) {
+		!errors.Is(err, ErrConnection) || errors.Is(err, ErrConfig) || IsRetryable(err) || !errors.Is(err, errSSEEventTooLarge) {
 		t.Fatalf("%#v", err)
 	}
 }

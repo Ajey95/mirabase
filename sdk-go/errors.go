@@ -45,7 +45,8 @@ const (
 	CodeCursorRepeated = "pagination_cursor_repeated"
 	// CodeStreamEnded: an answer stream ended before its final event.
 	CodeStreamEnded = "stream_ended"
-	// CodeStreamEventTooLarge: an answer stream sent an event over 16 MiB; reading stopped. Not retryable.
+	// CodeStreamEventTooLarge: an answer stream sent an event over 16 MiB; reading stopped. Matches [ErrConnection]
+	// but is not retryable.
 	CodeStreamEventTooLarge = "stream_event_too_large"
 )
 
@@ -145,10 +146,9 @@ func (e *Error) Unwrap() error { return e.cause }
 func (e *Error) Is(target error) bool {
 	switch target {
 	case ErrConnection:
-		return e.Status == 0 && e.lostConnection()
+		return e.Status == 0 && e.connectionFailure()
 	case ErrConfig:
-		// An oversized stream event came from the service, not from how the client was set up.
-		return e.Status == 0 && !e.lostConnection() && e.Code != CodeStreamEventTooLarge
+		return e.Status == 0 && !e.connectionFailure()
 	case ErrServer:
 		return e.Status >= 500
 	}
@@ -157,6 +157,12 @@ func (e *Error) Is(target error) bool {
 
 func (e *Error) lostConnection() bool {
 	return e.Code == CodeConnectionError || e.Code == CodeStreamEnded
+}
+
+// connectionFailure is a local failure that matches [ErrConnection]: a lost connection, or an answer stream the client
+// stopped reading because an event passed the size limit. The latter is not retryable (see [CodeStreamEventTooLarge]).
+func (e *Error) connectionFailure() bool {
+	return e.lostConnection() || e.Code == CodeStreamEventTooLarge
 }
 
 func statusSentinel(status int) error {

@@ -313,8 +313,8 @@ func (s *AnswerStream) ended(cause error) *Error {
 	return &Error{Code: CodeStreamEnded, Message: "The answer stream ended before its final event.", Action: "wait_and_retry", Retryable: &t, Operation: opAnswer.id, RequestID: s.meta.RequestID, cause: cause}
 }
 
-// tooLarge is the error for an event over sseMaxEvent. Not a dropped connection: the service sent far more than any
-// answer needs, so it is not retryable.
+// tooLarge is the error for an event over sseMaxEvent. Like a dropped connection it matches ErrConnection, but the
+// service sent far more than any answer needs, so it is not retryable.
 func (s *AnswerStream) tooLarge(cause error) *Error {
 	f := false
 	return &Error{Code: CodeStreamEventTooLarge, Message: cause.Error(), Retryable: &f, Operation: opAnswer.id, RequestID: s.meta.RequestID, cause: cause}

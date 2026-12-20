@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import json
 import threading
-import gc
 import time
 import unittest
 import weakref
@@ -87,7 +87,10 @@ class Parser(unittest.TestCase):
     def assert_too_large(self, error: BaseException) -> None:
         self.assertNotIsInstance(error, MirabaseConnectionError)
         assert isinstance(error, MirabaseError)
-        self.assertEqual((error.code, error.retryable, error.message), ("stream_event_too_large", False, "server-sent event exceeds the size limit"))
+        self.assertEqual(
+            (error.code, error.retryable, error.message),
+            ("stream_event_too_large", False, "server-sent event exceeds the size limit"),
+        )
 
     def test_an_event_that_never_ends_stops_at_the_size_limit(self) -> None:
         parser = SSEParser()
@@ -144,7 +147,9 @@ class Parser(unittest.TestCase):
 
     def test_events_before_an_oversized_one_are_returned_first(self) -> None:
         parser = SSEParser()
-        events = parser.feed(b"event: replace\ndata: {}\n\nevent: final\ndata: " + b"x" * (SSE_MAX_EVENT_BYTES + 1) + b"\n\n")
+        events = parser.feed(
+            b"event: replace\ndata: {}\n\nevent: final\ndata: " + b"x" * (SSE_MAX_EVENT_BYTES + 1) + b"\n\n"
+        )
         self.assertEqual(events, [("replace", "{}")])
         assert parser.failure is not None
         self.assert_too_large(parser.failure)
@@ -188,7 +193,10 @@ class Parser(unittest.TestCase):
     def test_a_failed_parser_is_freed_without_the_cycle_collector(self) -> None:
         gc.disable()
         self.addCleanup(gc.enable)
-        for wire in (b"x" * (SSE_MAX_EVENT_BYTES + 1), b"data: {}\n\ndata: " + b"x" * (SSE_MAX_EVENT_BYTES + 1) + b"\n\n"):
+        for wire in (
+            b"x" * (SSE_MAX_EVENT_BYTES + 1),
+            b"data: {}\n\ndata: " + b"x" * (SSE_MAX_EVENT_BYTES + 1) + b"\n\n",
+        ):
             parser = SSEParser()
             ref = weakref.ref(parser)
             try:
@@ -271,7 +279,9 @@ class Streaming(Base):
         del caught
         gc.disable()
         self.addCleanup(gc.enable)
-        reads.append((event(1, "replace", {}) + "event: final\ndata: " + "x" * (SSE_MAX_EVENT_BYTES + 1) + "\n\n").encode())
+        reads.append(
+            (event(1, "replace", {}) + "event: final\ndata: " + "x" * (SSE_MAX_EVENT_BYTES + 1) + "\n\n").encode()
+        )
         stream = AnswerStream(lambda: Response(), {"id": "Retrieval_answer"})  # type: ignore[arg-type, return-value]
         ref = weakref.ref(stream)
         try:
