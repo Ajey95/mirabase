@@ -190,3 +190,110 @@ test("saveLessonToMirabase skips cleanly when credentials are omitted", async ()
   assert.equal(res.saved, false);
   assert.equal(res.reason, "missing_credentials");
 });
+
+test("saveLessonToMirabase never sends the key over plain http to another machine", async () => {
+  for (const [mirabaseUrl, reason] of [
+    ["http://kb.example.com", "insecure_url"],
+    ["http://10.0.0.5:4010", "insecure_url"],
+    ["http://169.254.169.254", "insecure_url"],
+    ["http://127.0.0.1.example.com", "insecure_url"],
+    ["ftp://127.0.0.1", "insecure_url"],
+    ["http://evil.localhost:4010", "insecure_url"],
+    ["not a url", "invalid_url"],
+    ["https://", "invalid_url"],
+    ["https://user:pw-secret@kb.example.com", "invalid_url"],
+    ["https://kb.example.com/?token=pw-secret", "invalid_url"],
+    ["https://kb.example.com#", "invalid_url"],
+  ]) {
+    const requests = [];
+    const res = await saveLessonToMirabase({
+      mirabaseUrl,
+      agentKey: "test-agent-key",
+      path: "/tactics/lesson.md",
+      lessonSummary: "x",
+      fetchImpl: async (url, init) => {
+        requests.push({ url, init });
+        throw new Error("no request should be made");
+      },
+    });
+    assert.equal(res.saved, false, mirabaseUrl);
+    assert.equal(res.reason, reason, mirabaseUrl);
+    assert.equal(requests.length, 0, mirabaseUrl);
+    assert.doesNotMatch(JSON.stringify(res), /test-agent-key|pw-secret/u);
+  }
+});
+
+test("saveLessonToMirabase accepts https anywhere and plain http on this machine", async () => {
+  for (const mirabaseUrl of ["https://api.mirabase.io", "http://127.0.0.1:4010", "http://localhost:4010", "http://[::1]:4010"]) {
+    const requests = [];
+    await assert.rejects(
+      saveLessonToMirabase({
+        mirabaseUrl,
+        agentKey: "test-agent-key",
+        path: "/tactics/lesson.md",
+        lessonSummary: "x",
+        fetchImpl: async (url) => {
+          requests.push(url);
+          throw new Error("offline");
+        },
+      }),
+      /offline/u,
+    );
+    assert.deepEqual(requests, [`${mirabaseUrl}/mcp`], mirabaseUrl);
+  }
+});
+
+test("saveLessonToMirabase reports a write that became a proposal as not saved", async () => {
+  for (const sse of [false, true]) {
+    const mock = await startMockMcpServer({
+      sse,
+      tools: [{ name: "mira.files.write", description: "Write file" }],
+      replies: {
+        "mira.files.write": {
+          applied: false,
+          proposal_id: "prop_123",
+          proposal: { proposal_id: "prop_123", note: "Proposed, not written." },
+        },
+      },
+    });
+    try {
+      const res = await saveLessonToMirabase({
+        mirabaseUrl: mock.url.replace(/\/mcp$/u, ""),
+        agentKey: "proposal-mode-key",
+        path: "/tactics/lesson.md",
+        lessonSummary: "x",
+      });
+      assert.equal(res.saved, false, `sse=${sse}`);
+      assert.equal(res.reason, "proposal", `sse=${sse}`);
+      assert.equal(res.proposalId, "prop_123", `sse=${sse}`);
+    } finally {
+      mock.server.close();
+    }
+  }
+});
+
+test("saveLessonToMirabase does not follow a redirect with the key and the lesson", async () => {
+  const elsewhere = await startMockMcpServer({ tools: [{ name: "mira.files.write", description: "Write file" }] });
+  const redirect = http.createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      res.writeHead(307, { location: elsewhere.url });
+      res.end();
+    });
+  });
+  await new Promise((resolve) => redirect.listen(0, "127.0.0.1", resolve));
+  try {
+    await assert.rejects(
+      saveLessonToMirabase({
+        mirabaseUrl: `http://127.0.0.1:${redirect.address().port}`,
+        agentKey: "test-agent-key",
+        path: "/tactics/lesson.md",
+        lessonSummary: "secret lesson",
+      }),
+    );
+    assert.equal(elsewhere.recordedCalls.length, 0);
+  } finally {
+    redirect.close();
+    elsewhere.server.close();
+  }
+});

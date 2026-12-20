@@ -494,6 +494,11 @@ func TestOptionsAreRefusedBeforeAnythingIsWritten(t *testing.T) {
 		"plain http, public":  {Host: "cursor", APIURL: "http://kb.example.com"},
 		"password in the URL": {Host: "cursor", APIURL: "https://user:pw@kb.example.com"},
 		"not an address":      {Host: "cursor", APIURL: "kb.example.com"},
+		"a query":             {Host: "cursor", APIURL: "https://kb.example.com/?token=pw@"},
+		"a fragment":          {Host: "cursor", APIURL: "https://kb.example.com/#pw@"},
+		"an empty query":      {Host: "cursor", APIURL: "https://kb.example.com?"},
+		"an empty fragment":   {Host: "cursor", APIURL: "https://kb.example.com#"},
+		"plain http, private": {Host: "cursor", APIURL: "http://10.0.0.5:4010"},
 	} {
 		if _, err := Connect(r.env, o); err == nil {
 			t.Errorf("%s: accepted", name)

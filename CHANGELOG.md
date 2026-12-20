@@ -113,6 +113,13 @@ Template for each release. Keep the headings in this order and leave out the emp
   so a receiver whose secret is unset no longer accepts payloads signed with an empty key. In TypeScript the verifiers
   return `false` instead of throwing; Standard Webhooks secrets that decode to no bytes, such as a bare `whsec_`, are
   rejected too.
+- CLI: `mirabase drain` checks `MIRABASE_API_URL` (or the address saved with the workspace) as the other commands do,
+  so it refuses a plain-http address on a public host instead of sending the key and the queued files there.
+  `mirabase connect` applies the same check and refuses an address with a query or a fragment, where the MCP path it
+  appends would not have become part of the path.
+- Example `battle-training-mcp`: `saveLessonToMirabase` sends `AGENT_KEY` only to an https address or to plain http on
+  `localhost`, `127.0.0.0/8` or `::1`, follows no redirect with it, and reports a write that became a proposal as
+  `saved: false` with `reason: "proposal"`.
 
 ## [0.11.8] - 2026-12-19
 

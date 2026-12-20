@@ -18,6 +18,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/mirabase/mirabase/clients/mirabase-cli/internal/api"
 )
 
 // Hosts are the agent hosts connect knows, in the order of integrations/mcp.
@@ -63,6 +65,15 @@ func resolve(o Options) (resolved, error) {
 	if o.Tools != "" && o.Tools != "lean" && o.Tools != "full" {
 		return resolved{}, errors.New("--tools is lean (a short tool list for memory and files) or full (every tool)")
 	}
+	// The rule every command applies to MIRABASE_API_URL before the key goes there (no user name or password, which
+	// would be copied into the config; no plain http to a public host). The host is stricter below.
+	if err := api.CheckBaseURL(o.APIURL); err != nil {
+		return resolved{}, err
+	}
+	// The MCP path is appended to the address: after a query or a fragment it would not be part of the path.
+	if strings.ContainsAny(o.APIURL, "?#") {
+		return resolved{}, errors.New("MIRABASE_API_URL must not have a query or a fragment")
+	}
 	base := strings.TrimRight(o.APIURL, "/")
 	endpoint := base + "/mcp/lean"
 	if o.Tools == "full" {
@@ -71,10 +82,6 @@ func resolve(o Options) (resolved, error) {
 	u, err := url.Parse(endpoint)
 	if err != nil || u.Hostname() == "" {
 		return resolved{}, errors.New("MIRABASE_API_URL is not an address such as https://mirabase.example.com or http://127.0.0.1:4010")
-	}
-	// A user name or password in the URL would be copied into the config; the key goes in the header.
-	if u.User != nil {
-		return resolved{}, errors.New("MIRABASE_API_URL must not contain a user name or password; the key stays in the environment")
 	}
 	local := u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1"
 	if u.Scheme != "https" && (u.Scheme != "http" || !local) {
