@@ -39,6 +39,10 @@ Template for each release. Keep the headings in this order and leave out the emp
 
 ### Changed
 
+- `CONTRIBUTING.md` lists what a review checks before merging a pull request, and `AGENTS.md` sums it up for coding
+  agents. The rule that a person claims one `good first issue` at a time is gone. The pull request template asks for
+  one change per pull request, a test that fails without the change, and the same behaviour in the TypeScript, Python
+  and Go SDKs.
 - Migrate: folder imports (`markdown` and `generic`) now skip hidden dot-folders such as `.obsidian/` and `.trash/` and count them as left out (`hidden_folder`).
 - Python SDK: `Mirabase.space_id()` can be called without an argument, like `mb.spaceId()` in TypeScript, and
   `AsyncMirabase.space_id()` is now a coroutine: `await mb.space_id()`. Before, it returned the id without `await`.
