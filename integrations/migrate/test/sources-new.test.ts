@@ -521,6 +521,14 @@ describe("Markdown and Obsidian vaults", () => {
       ]),
     );
     expect(detectSource({ path: vaultZip, kind: "zip" })).toEqual({ source: "markdown", confidence: "sure", what: "Obsidian vault" });
+    // On disk a dot-folder is not opened, so an empty `.obsidian/` marks a vault and counts as one hidden folder. A zip
+    // keeps no empty folders, so there an empty `.obsidian/` does neither.
+    const bare = join(dir, "bare-vault");
+    mkdirSync(join(bare, ".obsidian"), { recursive: true });
+    mkdirSync(join(bare, "notes"));
+    writeFileSync(join(bare, "notes", "n.md"), "# N\n");
+    expect(detectSource({ path: bare, kind: "dir" })).toEqual({ source: "markdown", confidence: "sure", what: "Obsidian vault" });
+    expect(skippedOf(planInputs("markdown", expandInputs([bare])))).toEqual({ hidden_folder: 1 });
     // One hidden folder however its entries are spelled.
     const spelled = write(
       "trash-spellings.zip",
@@ -555,6 +563,14 @@ describe("Markdown and Obsidian vaults", () => {
       const whats = paths.map((path) => (path === note ? "Markdown file" : path === notes ? "Markdown folder" : "folder of text files"));
       expect(found).toEqual({ detection: { source: "markdown", confidence: "guess", what: `${whats.join(" and ")}, read as markdown` } });
     }
+    // Three or more kinds are listed with commas and a final "and".
+    const vault = join(dir, "Vault");
+    mkdirSync(join(vault, ".obsidian"), { recursive: true });
+    writeFileSync(join(vault, ".obsidian", "app.json"), "{}");
+    writeFileSync(join(vault, "v.md"), "# V\n");
+    expect(detectAll(expandInputs([vault, notes, transcripts]))).toEqual({
+      detection: { source: "markdown", confidence: "sure", what: "Obsidian vault, Markdown folder and folder of text files, read as markdown" },
+    });
     const together = planInputs("markdown", expandInputs([transcripts, notes]));
     expect(together.items.map((item) => (item.type === "file" ? item.path : ""))).toEqual(["/imports/Transcripts/t.txt", "/imports/Notes/a.md"]);
 

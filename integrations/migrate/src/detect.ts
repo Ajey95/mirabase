@@ -253,7 +253,8 @@ export function detectAll(inputs: readonly Input[]): { detection: Detection } | 
       const picked = of.find((detection) => detection.confidence === "sure") ?? (of[0] as Detection);
       // Name what each input looked like, and which reader reads them all.
       const whats = [...new Set(found.map((entry) => (entry.detection as Detection).what))];
-      return { detection: { ...picked, what: `${whats.join(" and ")}, read as ${chosen}` } };
+      const listed = whats.length > 2 ? `${whats.slice(0, -1).join(", ")} and ${whats.at(-1)}` : whats.join(" and ");
+      return { detection: { ...picked, what: `${listed}, read as ${chosen}` } };
     }
   }
   if (sources.size > 1) {

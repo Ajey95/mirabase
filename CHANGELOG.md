@@ -29,9 +29,10 @@ Template for each release. Keep the headings in this order and leave out the emp
 - MCP: a Gemini CLI host guide and copy-paste `settings.json` under `integrations/mcp/hosts/gemini-cli/`.
 - `@mirabase/migrate`: `markdown` source (also accepted as `obsidian`) for Markdown folders and Obsidian vaults
   (`npx @mirabase/migrate markdown <folder>`), with automatic detection of `.obsidian/` vaults and Markdown folders with
-  attachments. An `.obsidian/` folder inside another dot-folder, such as `.trash/`, does not mark a vault. A Markdown
-  folder or file named together with a folder of `.txt` files is read with `markdown`, and a Markdown folder named
-  together with a file detected as generic rows is read with `generic`; the `Detected:` line names each kind of input.
+  attachments. An `.obsidian/` folder inside another dot-folder, such as `.trash/`, does not mark a vault. An empty
+  `.obsidian/` marks a vault in a folder on disk but not in a zip, which keeps no empty folders. A Markdown folder or
+  file named together with a folder of `.txt` files is read with `markdown`, and a Markdown folder named together with
+  a file detected as generic rows is read with `generic`; the `Detected:` line names each kind of input.
 - `@mirabase/migrate`: the `mirabase-migrate` command accepts `langmem` as another name for `langgraph`.
 - MCP: `mirabase-mcp --version` prints the package version, `mirabase-mcp help` prints the usage, and the usage describes every flag.
 - CLI: `mirabase completion bash|zsh|fish` completes the agent host after `mirabase connect` (`claude-code`, `codex`, `cursor`, ...), from the same list `connect` accepts.
@@ -45,8 +46,8 @@ Template for each release. Keep the headings in this order and leave out the emp
 
 - Migrate: folder imports (`markdown` and `generic`) and automatic detection now skip hidden dot-folders such as
   `.obsidian/` and `.trash/` without reading them, so an unreadable one stops neither, and the imports count each such
-  folder once as left out (`hidden_folder`, shown as "hidden folders"; a dot-folder inside another counts with it). A
-  `.git/` folder on disk is passed over without being counted, as before.
+  folder once as left out, an empty one on disk included (`hidden_folder`, shown as "hidden folders"; a dot-folder
+  inside another counts with it). A `.git/` folder on disk is passed over without being counted, as before.
 - Python SDK: `Mirabase.space_id()` can be called without an argument, like `mb.spaceId()` in TypeScript, and
   `AsyncMirabase.space_id()` is now a coroutine: `await mb.space_id()`. Before, it returned the id without `await`.
 - Console: the agent prompts run the installer of 0.11.8, `npx -y @mirabase/mcp@0.11.8 install` (it was 0.11.7).
