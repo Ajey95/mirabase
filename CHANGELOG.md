@@ -49,7 +49,6 @@ Template for each release. Keep the headings in this order and leave out the emp
 
 ### Fixed
 
-- Context Compiler now separates adjacent Chinese sentences when selecting a pointer and marking an older value with `newer_source`. An unrelated number in the preceding sentence could hide a change.
 - CLI: `MIRABASE_API_URL` refuses query strings, fragments, link-local and unspecified addresses, and treats numeric
   IPv4 forms (`134744072`, `127.1`) as the addresses they are.
 - CLI: `Retry-After` parsing trims whitespace, accepts fractional seconds (`1.5`) and HTTP-date values, ignores
@@ -113,6 +112,7 @@ Template for each release. Keep the headings in this order and leave out the emp
   in an empty `(request )`. The CLI trims white space around `MIRABASE_API_KEY` and `MIRABASE_API_URL`, as the Go SDK
   does, so a key or address pasted with a trailing line break works, `drain` included.
 - CLI: `mirabase branch` now reports an unknown subcommand before checking required Space configuration, instead of misleadingly reporting that `--space` is required.
+- Context Compiler now separates adjacent Chinese sentences when selecting a pointer and marking an older value with `newer_source`. An unrelated number in the preceding sentence could hide a change.
 
 ### Security
 
