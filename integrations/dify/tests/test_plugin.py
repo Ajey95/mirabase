@@ -1,0 +1,115 @@
+"""Load the plugin exactly as Dify does, with the SDK talking to a loopback HTTP server."""
+
+import json
+
+import pytest
+from dify_plugin import DifyPluginEnv
+from dify_plugin.core.plugin_registration import PluginRegistration
+from dify_plugin.errors.tool import ToolProviderCredentialValidationError
+from fake_server import FakeServer, api_error
+
+from _shared import STORED_CONTENT_NOTICE
+
+SEARCH = "/v2/retrieval/search"
+ANSWER = "/v2/retrieval/answer"
+SOURCE = {"citation_id": "c1", "path": "/plan.md", "entry_id": "ent_a", "version_id": "ver_1"}
+PROVIDER, Provider, TOOLS = PluginRegistration(DifyPluginEnv()).tools_mapping["mirabase"]
+
+
+@pytest.fixture
+def server():
+    server = FakeServer().with_default_space()
+    try:
+        yield server
+    finally:
+        server.stop()
+
+
+def credentials(server):
+    return {"api_key": "mb_live_fixture", "base_url": server.url}
+
+
+def invoke(server, name, **args):
+    definition, cls = TOOLS[name]
+    tool = cls.from_credentials(credentials(server))
+    text, data, *outputs = list(tool.invoke(args))
+    result = data.message.json_object
+    assert json.loads(text.message.text) == result
+    variables = {item.message.variable_name: item.message.variable_value for item in outputs}
+    assert set(variables) == set(definition.output_schema["properties"])
+    assert variables["result"] == result
+    if "citations" in variables:
+        assert variables["citations"] == result.get("citations", result.get("hits"))
+    if "status" in variables:
+        assert variables["status"] == result["status"]
+    return result
+
+
+def test_registration():
+    assert set(TOOLS) == {"search", "answer"}
+    for definition, _ in TOOLS.values():
+        params = {p.name: p for p in definition.parameters}
+        assert params["space"].form.value == "form"
+        for label in (definition.identity.label, definition.description.human, *(p.label for p in params.values())):
+            assert label.en_us and label.zh_hans
+
+
+def test_credentials_and_safe_errors(server):
+    who = "/v2/whoami"
+    server.queue("GET", who, {"json": {"tenant_id": "test", "principal": {"id": "agent"}}})
+    server.queue("GET", who, api_error(401, "invalid_key", message="private response"))
+    server.queue("GET", who, {"json": {"unrelated": True}})
+    provider = Provider()
+    provider.validate_credentials(credentials(server))
+    assert server.requests[0].headers["Authorization"] == "Bearer mb_live_fixture"
+    with pytest.raises(ToolProviderCredentialValidationError, match="API key") as err:
+        provider.validate_credentials(credentials(server))
+    assert "private response" not in str(err.value)
+    with pytest.raises(ToolProviderCredentialValidationError, match="URL"):
+        provider.validate_credentials(credentials(server))
+    with pytest.raises(ToolProviderCredentialValidationError, match="URL"):
+        provider.validate_credentials({**credentials(server), "base_url": "file:///example"})
+    assert len(server.requests) == 3
+
+
+def test_search_and_abstention(server):
+    server.route("POST", SEARCH, {"json": {"data": [{**SOURCE, "text": "Friday"}], "partial": True}})
+    result = invoke(server, "search", query="x" * 1200 + "end", limit=2)
+    assert result["notice"] == STORED_CONTENT_NOTICE
+    assert result["hits"] == [{**SOURCE, "text": "Friday"}]
+    assert result["partial"]
+    request = json.loads(server.to("POST", SEARCH)[0].body)
+    assert request == {"query": "x" * 997 + "end", "space_ids": ["spc_default"], "limit": 2}
+    server.queue("POST", ANSWER, {"json": {"answer": None, "status": "abstained", "reason": "insufficient_evidence"}})
+    server.queue("POST", ANSWER, {"json": {"answer": "Friday [c1]", "status": "answered", "citations": [SOURCE]}})
+    abstained = invoke(server, "answer", question="x" * 5000, space="spc_team")
+    assert abstained["status"] == "abstained" and abstained["citations"] == []
+    request = json.loads(server.to("POST", ANSWER)[0].body)
+    assert len(request["question"]) == 4000 and request["space_ids"] == ["spc_team"]
+    assert invoke(server, "answer", question="When?")["citations"] == [SOURCE]
+
+
+@pytest.mark.parametrize(
+    ("tool", "args"),
+    [
+        ("search", {"query": " ", "limit": 1}),
+        ("search", {"query": "launch", "limit": 11}),
+        ("search", {"query": "launch", "limit": 2.5}),
+        ("search", {"query": "launch", "path": ["wrong type"]}),
+        ("answer", {"question": ""}),
+        ("answer", {"question": "When?", "space": " spc_team "}),
+    ],
+)
+def test_invalid_input_does_not_send_requests(server, tool, args):
+    with pytest.raises(ValueError):
+        invoke(server, tool, **args)
+    assert not server.requests
+
+
+def test_denied_space_fails_with_no_default_fallback(server):
+    server.route("POST", SEARCH, api_error(403, "forbidden", message="private fixture value"))
+    with pytest.raises(ValueError, match="lacks permission") as error:
+        invoke(server, "search", query="launch", space="spc_private")
+    assert "private fixture value" not in str(error.value)
+    assert [request.path for request in server.requests] == [SEARCH]
+    assert json.loads(server.requests[0].body)["space_ids"] == ["spc_private"]
