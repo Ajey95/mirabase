@@ -1,10 +1,14 @@
 <p align="center"><img src="docs/assets/brand/mirabase-banner-dark.webp" alt="Mirabase" width="600"></p>
 
-**Mirabase is an open-source context system for AI agents: everything you need to give your agents better context.** Its Context Compiler turns versioned files, searchable knowledge and long-term memory into one cited context pack per task, within a token budget, coherent across your agent network. Claude Code, Codex, Cursor and any other MCP client share a Space, and applications reach it through the REST API or the TypeScript, Python and Go SDKs, each with its own permissions. Mirabase is licensed under Apache-2.0: self-host it, or use [Mirabase Cloud](https://mirabase.io), which runs the same engine and API.
+**Mirabase gives AI agents shared project memory that stays in sync with your files.** Connect Claude Code and Codex to the same Space, each with its own permissions.
+
+Claude Code moves the release from Friday to Monday in `launch.md`. Once Mirabase indexes the edit, ask Codex in a fresh chat when you ship. It can answer **Monday** and cite the exact file version without seeing the earlier chat. [Try the handoff with Docker Compose](docs/mcp.md#pick-up-the-starter-demo).
+
+The open-source Context Compiler selects evidence the agent can read and fits it into a cited context pack within your token budget. Self-host Mirabase or use [Mirabase Cloud](https://mirabase.io).
 
 <p align="center"><a href="https://mirabase.io"><img src="https://mirabase.io/media/christmas-2026.gif" alt="Merry Christmas from Mirabase" width="360"></a></p>
 
-**82% fewer input tokens, 96% of full-context accuracy.** On 1,540 non-adversarial [LoCoMo](#benchmarks) questions with Claude Haiku answering, Mirabase context packs used 82% fewer input tokens per question (5,510 instead of 31,299) and kept 96% of full-context accuracy (82.92% against 86.10%). On a held-out synthetic project set, Mirabase context packs answered all 22 of 22 questions with 8,829 tokens in total, where top-20 passage search answered 18 of 22 with 18,856. In the EverOS evaluation framework, on 1,540 LoCoMo questions with the same answering model for every system (gpt-4.1-mini), Mirabase scored 82.21%, ahead of the 80.76% for MemOS and the 64.20% for Mem0 that the EverMemOS paper reports (arXiv 2601.02163, Table 1).
+**82.4% fewer input tokens on [LoCoMo](#benchmarks).** Across 1,540 non-adversarial questions, Claude Haiku averaged 5,510 input tokens per question at 82.92% accuracy with Mirabase context packs, compared with 31,299 tokens at 86.10% accuracy with the full conversation.
 
 [Run it locally](#run-it-in-one-container) · [Connect an agent](#connect-your-agent-or-your-code) · [Self-host Mirabase](#deploy) · [See the benchmarks](docs/benchmarks.md)
 
@@ -182,18 +186,25 @@ Run it again whenever the source has grown: new memories and messages are added,
 Open your coding agent in an empty directory and paste this prompt. Any agent that can run shell commands works: Claude Code, Codex, Cursor, Gemini CLI and others.
 
 ```text
-Run git clone --branch v0.11.8 --depth 1 https://github.com/mirabase/mirabase.git, change
-into the new mirabase directory and
-read AGENTS.md. Set up Mirabase on this machine as its section "If you were asked to set
-Mirabase up for someone" describes: check the prerequisites, start the starter stack with
-Docker Compose, run the demo, and load the API URL and key.
-Then ask me which MCP client I use and whether the agent may only read or also write.
-Following docs/mcp.md, create a dedicated API key with that access for the default Space
-and connect my client to the local MCP server with it. Install the official skills from
-mirabase/skills for that client as well, unless I ask for tools only; with a read-only
-key, turn conversation saving off. Then check that the client lists the server.
-Never put the root key into a client configuration, and do not print keys in full.
-Explain each step; if a command fails, stop and explain why.
+git clone --branch v0.11.8 --depth 1 https://github.com/mirabase/mirabase.git
+Enter the mirabase directory. Follow steps 1 and 2 of "If you were asked to set Mirabase
+up for someone" in AGENTS.md. Check prerequisites, start the Docker Compose starter and
+run the demo. Keep the version ID from the edit. Skip the root key export.
+Ask which MCP client I use and whether I want to pick up the demo or start my own project.
+For the demo, run these commands and use this key file instead of agent.env:
+./scripts/self-host.sh agent --starter --read-only --space ext:starter-demo --name demo-reader
+. ~/.config/mirabase/agent-demo-reader.env
+For a project, ask whether to allow writes. Use ./scripts/self-host.sh agent --starter
+with --read-only for a reader or without it for an editor. This separate key is for the
+default Space. Load it with . ~/.config/mirabase/agent.env
+Follow docs/mcp.md to connect the client to the local server with the chosen key. Install
+the official skills from mirabase/skills unless I ask for tools only. Disable conversation
+saving for read-only keys. Verify the client lists the server. Explain how to restart
+with the chosen key file. For the demo, give me this mira.context call for a fresh chat:
+{"task":"When do we ship the Quokka release?","space_ids":["ext:starter-demo"],"tier":"fast","render":"json","budget_tokens":2000}
+Check the date, cite /demo/launch.md, compare version_id with the edit and show tokens_used.
+Never configure a client with the root key or print full keys. Explain each step.
+If a command fails, stop and explain why.
 ```
 
 The agent creates a dedicated key for your MCP client, with exactly the access you chose. Restart the client, or start a new session, to load Mirabase.

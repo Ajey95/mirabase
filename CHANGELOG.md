@@ -39,6 +39,7 @@ Template for each release. Keep the headings in this order and leave out the emp
 
 ### Changed
 
+- The starter demo without a chat model now prints a compact context pack for the edited launch plan, its citation and its token count. The setup guide shows how a new client can check that version with read-only access to the demo Space.
 - Migrate: folder imports (`markdown` and `generic`) now skip hidden dot-folders such as `.obsidian/` and `.trash/` and count them as left out (`hidden_folder`).
 - Python SDK: `Mirabase.space_id()` can be called without an argument, like `mb.spaceId()` in TypeScript, and
   `AsyncMirabase.space_id()` is now a coroutine: `await mb.space_id()`. Before, it returned the id without `await`.
