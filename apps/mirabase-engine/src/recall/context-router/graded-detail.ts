@@ -129,7 +129,8 @@ export function markSuperseded(
 
 /** Splits text into sentences and lines (a table row or list item is one). */
 function sentencesOf(text: string): readonly string[] {
-  return text.split(/\n+/u).flatMap((line) => line.split(/(?<=[.!?。！？；;])\s+/u)).map((part) => part.trim())
+  // Chinese sentences often touch. Keep the space requirement for ASCII punctuation to preserve decimals and versions.
+  return text.split(/\n+/u).flatMap((line) => line.split(/(?<=[。！？；])|(?<=[.!?;])\s+/u)).map((part) => part.trim())
     .filter((part) => part !== "" && !/^[|\-\s:]+$/u.test(part))
 }
 

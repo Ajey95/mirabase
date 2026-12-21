@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest"
 
 import type { RoutedItem } from "./assemble.js"
 import { CARD_NOTE, compactItemBlock, POINTER_NOTE, renderCompactContext } from "./compact-render.js"
+import { needTerms } from "./coverage.js"
 import { cardText, CARD_SUMMARY_CHARS, focusedExcerpt, gradeDetail, markSuperseded, MAX_POINTERS, pointerSentence, pointerSlots, POINTERS_WITH_EXCERPTS, statedValues, WHOLE_TEXT, withoutRepeats, withoutWholeTextWhereMasked, type EntryCard } from "./graded-detail.js"
 import { timeModeOf } from "./plan.js"
 
@@ -38,6 +39,15 @@ describe("markSuperseded (current-state tasks)", () => {
     ]
     const marked = markSuperseded(items, task, terms)
     expect(marked.map((value) => value.newer_source)).toEqual(["c3", undefined, undefined, "c3", undefined])
+  })
+
+  test("a shared replica count in the preceding Chinese sentence does not hide a TTL change", () => {
+    const question = "当前缓存过期时间是多少？"
+    const previous = item("1", "副本数为3。缓存过期时间为300秒。", { stated_date: "2026-11-07" })
+    const current = item("2", "副本数为3。缓存过期时间为120秒。", { stated_date: "2026-11-21" })
+    const marked = markSuperseded([previous, current], question, needTerms(question))
+    expect(marked.map((value) => value.newer_source)).toEqual(["c2", undefined])
+    expect(pointerSentence(current.text, question)).toBe("缓存过期时间为120秒。")
   })
 
   test("without a dated reference that states a value nothing is marked", () => {
@@ -106,6 +116,7 @@ describe("gradeDetail", () => {
 test("pointer sentence: the sentence matching the task, without heading marks, at most 160 characters", () => {
   expect(pointerSentence("# Runbook\n\n1. Check the status page.\n2. Clock skew over 60 seconds rejects tokens.", "clock skew")).toBe("Clock skew over 60 seconds rejects tokens.")
   expect(pointerSentence("# Title only", "x")).toBe("Title only")
+  expect(pointerSentence("Cache TTL is 1.5 s in 1.4.0. Ready.", "cache TTL")).toBe("Cache TTL is 1.5 s in 1.4.0.")
   expect(pointerSentence(`${"word ".repeat(60)}`, "x").length).toBeLessThanOrEqual(161)
 })
 
