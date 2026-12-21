@@ -3,7 +3,8 @@
 The [Mirabase Dify plugin](../../integrations/dify/README.md) provides file search and answers with citations.
 Configure a dedicated viewer key. The connection checks it using `GET /v2/whoami`. Use
 `https://api.mirabase.io` for Mirabase Cloud or your reachable self-hosted base URL, without `/v2`.
-The tools query one Space at a time. Set **Space** on the tool node, or leave it empty to use the default Space.
+The tools query one Space at a time. Leave **Space** empty to use the key's default Space. If the key has no default
+Space, enter a Space ID in **Space** on the tool node.
 
 ## Remote debug
 

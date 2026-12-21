@@ -25,7 +25,7 @@ Template for each release. Keep the headings in this order and leave out the emp
 
 ### Added
 
-- Dify plugin scaffold with credential validation, file search and cited answers ([guide](docs/integrations/dify.md)).
+- Dify plugin scaffold with credential validation, file search and cited answers. Search and Answer prompt for a Space ID when the key has no default Space ([guide](docs/integrations/dify.md)).
 
 - Go SDK: `Jobs.Cancel` stops a queued or running job (`POST /v2/jobs/{job_id}/cancel`), like `jobs.cancel` in TypeScript and Python.
 - MCP: a Gemini CLI host guide and copy-paste `settings.json` under `integrations/mcp/hosts/gemini-cli/`.

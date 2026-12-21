@@ -106,6 +106,17 @@ def test_invalid_input_does_not_send_requests(server, tool, args):
     assert not server.requests
 
 
+@pytest.mark.parametrize(("tool", "args"), [("search", {"query": "launch"}), ("answer", {"question": "When?"})])
+def test_missing_default_space_prompts_for_a_space(server, tool, args):
+    server.queue("GET", "/v2/spaces/default", api_error(404, "not_found", message="private fixture value"))
+
+    with pytest.raises(ValueError) as error:
+        invoke(server, tool, **args)
+
+    assert str(error.value) == "Select a Space in this Dify tool node. This Mirabase key has no default Space."
+    assert [(request.method, request.path) for request in server.requests] == [("GET", "/v2/spaces/default")]
+
+
 def test_denied_space_fails_with_no_default_fallback(server):
     server.route("POST", SEARCH, api_error(403, "forbidden", message="private fixture value"))
     with pytest.raises(ValueError, match="lacks permission") as error:

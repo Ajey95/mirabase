@@ -12,6 +12,8 @@ def client(credentials: dict) -> Mirabase:
 
 def explain(error: MirabaseError) -> str:
     # Upstream messages may quote private document text or request headers.
+    if error.code == "space_required":
+        return "Select a Space in this Dify tool node. This Mirabase key has no default Space."
     return {
         0: "Cannot connect to Mirabase. Check the base URL, network and API key format.",
         401: "Mirabase rejected the API key. Check or replace it.",
