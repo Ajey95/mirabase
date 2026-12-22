@@ -5,7 +5,7 @@ identity:
   description:
     en_US: Search files and answer questions with source citations.
     zh_Hans: 搜索文件并生成带来源引用的回答。
-  icon: icon.svg
+  icon: mirabase-icon.png
 credentials_for_provider:
   api_key:
     type: secret-input

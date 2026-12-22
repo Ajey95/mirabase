@@ -1,6 +1,8 @@
 # Dify
 
 The [Mirabase Dify plugin](../../integrations/dify/README.md) provides file search and answers with citations.
+Marketplace publication is pending. You can try the plugin through remote debug.
+
 Configure a dedicated viewer key. The connection checks it using `GET /v2/whoami`. Use
 `https://api.mirabase.io` for Mirabase Cloud or your reachable self-hosted base URL, without `/v2`.
 The tools query one Space at a time. Leave **Space** empty to use the key's default Space. If the key has no default

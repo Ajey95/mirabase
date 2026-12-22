@@ -8,7 +8,7 @@ label:
 description:
   en_US: Search versioned files and answer questions with citations.
   zh_Hans: 搜索有版本记录的文件并生成带引用的回答。
-icon: icon.svg
+icon: mirabase-icon.png
 resource:
   memory: 268435456
   permission: {}

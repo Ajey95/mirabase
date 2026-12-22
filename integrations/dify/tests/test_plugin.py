@@ -1,6 +1,7 @@
 """Load the plugin exactly as Dify does, with the SDK talking to a loopback HTTP server."""
 
 import json
+from http.client import HTTPConnection
 
 import pytest
 from dify_plugin import DifyPluginEnv
@@ -70,6 +71,64 @@ def test_credentials_and_safe_errors(server):
     with pytest.raises(ToolProviderCredentialValidationError, match="URL"):
         provider.validate_credentials({**credentials(server), "base_url": "file:///example"})
     assert len(server.requests) == 3
+
+
+@pytest.mark.parametrize("field", ["api_key", "base_url"])
+def test_blank_credentials_do_not_use_daemon_environment(server, monkeypatch, field):
+    monkeypatch.setenv("MIRABASE_API_KEY", "mb_daemon_fixture")
+    monkeypatch.setenv("MIRABASE_API_URL", server.url)
+    server.route("GET", "/v2/whoami", {"json": {"tenant_id": "test", "principal": {"id": "agent"}}})
+
+    with pytest.raises(ToolProviderCredentialValidationError, match="Check the Mirabase API key and base URL"):
+        Provider().validate_credentials({**credentials(server), field: ""})
+
+    assert not server.requests
+
+
+def test_public_http_base_url_prompts_for_https(server):
+    with pytest.raises(ToolProviderCredentialValidationError, match="Use HTTPS for public addresses"):
+        Provider().validate_credentials({**credentials(server), "base_url": "http://example.com"})
+    assert not server.requests
+
+
+@pytest.mark.parametrize(
+    ("tool", "args", "expected_timeout"),
+    [("search", {"query": "launch"}, 20), ("answer", {"question": "When?"}, 60)],
+)
+def test_transport_timeout_uses_operation_budget_and_safe_message(server, monkeypatch, tool, args, expected_timeout):
+    def time_out(connection):
+        assert connection.timeout == expected_timeout
+        raise TimeoutError("private transport detail")
+
+    monkeypatch.setattr(HTTPConnection, "getresponse", time_out)
+    with pytest.raises(ValueError) as error:
+        invoke(server, tool, space="spc_default", **args)
+
+    assert str(error.value) == "The request to Mirabase timed out. Try again."
+
+
+def test_answer_surfaces_engine_deadline_abstention(server):
+    server.route(
+        "POST",
+        ANSWER,
+        {"json": {"status": "abstained", "reason": "deadline_exceeded", "answer": "", "citations": []}},
+    )
+
+    result = invoke(server, "answer", question="When?", space="spc_default")
+
+    assert result["status"] == "abstained"
+    assert result["reason"] == "deadline_exceeded"
+    assert result["citations"] == []
+
+
+def test_answer_reports_payment_required(server):
+    server.route("POST", ANSWER, api_error(402, "balance_insufficient", message="private fixture value"))
+
+    with pytest.raises(ValueError) as error:
+        invoke(server, "answer", question="When?", space="spc_default")
+
+    message = "Mirabase requires payment for this request. Check the balance, budget, or API key limits."
+    assert str(error.value) == message
 
 
 def test_search_and_abstention(server):

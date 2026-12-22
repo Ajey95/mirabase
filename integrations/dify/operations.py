@@ -6,7 +6,7 @@ from dify_plugin.entities.tool import ToolInvokeMessage
 from mirabase import MirabaseError
 
 from _shared import tool_specs
-from connection import client, explain
+from connection import ANSWER_TIMEOUT, REQUEST_TIMEOUT, client, explain
 
 
 def _required_text(params: dict, name: str) -> None:
@@ -43,8 +43,9 @@ class MirabaseTool(Tool):
         else:
             _required_text(params, "question")
 
+        timeout = ANSWER_TIMEOUT if self.operation == "answer" else REQUEST_TIMEOUT
         try:
-            with client(self.runtime.credentials) as mb:
+            with client(self.runtime.credentials, timeout=timeout) as mb:
                 # Pin retrieval to one Space, even when Dify omits the Space input.
                 space_id = space or mb.space_id(None)
                 specs = tool_specs(mb.space(space_id), read_only=True)
