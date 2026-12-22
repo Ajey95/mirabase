@@ -1,4 +1,4 @@
-version: 0.0.1
+version: 0.1.0
 type: plugin
 author: mirabase
 name: mirabase
@@ -16,12 +16,14 @@ plugins:
   tools:
     - provider/mirabase.yaml
 meta:
-  version: 0.0.1
+  version: 0.1.0
   arch: [amd64, arm64]
   runner:
     language: python
     version: "3.12"
     entrypoint: main
 created_at: 2026-12-21T06:44:20Z
+repo: https://github.com/mirabase/mirabase
+contact: support@mirabase.io
 privacy: PRIVACY.md
 verified: false
